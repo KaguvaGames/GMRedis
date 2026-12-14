@@ -1,0 +1,9 @@
+# build trees and test work folders
+**/source/out/
+**/source/build/
+output/
+_work_mac/
+_work_android/
+_testserver/
+# binaries built by the build scripts (ship them in release packages, not in git)
+.DS_Store

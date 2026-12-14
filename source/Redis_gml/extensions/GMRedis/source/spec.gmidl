@@ -1,0 +1,360 @@
+[gml_api]
+module GMRedis;
+
+// GMRedis: a Redis client for GameMaker, powered by hiredis (the official C client, BSD-3-Clause).
+//
+// Three ways to talk to Redis:
+//  - Sync commands (redis_cmd_argv_pack): block the calling thread until the reply arrives. Simple; fine for servers
+//    and tools, avoid them in a game's frame loop.
+//  - Async commands (redis_async_command): run on one worker thread; on_reply(RedisReply) is called on a later frame.
+//  - Pub/Sub (redis_pubsub_start_ex): one background subscriber connection; on_message(RedisMessage) is called on a
+//    later frame for every message, on_status(RedisPubSubStatus) when the connection drops or comes back.
+// Callbacks are queued and called on the game's thread, in the order things happened. Binary data that a callback
+// can't carry (a reply, a message with a 0 byte) waits under a payload handle: copy it with redis_payload_read in the
+// callback (unread payloads are dropped after 60 seconds).
+//
+// Kept for GameNetworkingSockets games (older API): redis_async_start / redis_async_cmd_argv / redis_async_poll and
+// redis_pubsub_start / redis_pubsub_poll. New code should use the callbacks.
+//
+// Clients are integers > 0 returned by redis_connect / redis_connect_ex (0 = failed). A client reconnects by itself
+// (exponential backoff, 0.5 s to 10 s) when a command finds its connection broken; a failed command is never retried
+// (it may have run before the connection broke). The pub/sub connection reconnects and subscribes again by itself.
+//
+// Byte formats (all little-endian) are described next to each function; the Redis_Tools GML script packs and
+// unpacks them (redis_pack_argv, redis_tlv_decode, redis_call).
+// Off-platform (HTML5) every call returns undefined and does nothing.
+
+// ============================================================
+// Options
+// ============================================================
+
+// redis_connect_ex / redis_pubsub_start_ex: every field is optional
+[global]
+class `[[RedisOptions]]` prototype Object
+{
+    // ACL user name (Redis 6+). Leave undefined with a password to use the legacy AUTH <password>
+    [field, type_hint = `string?`]
+    property username : gmval { get; set; }
+
+    // Password. When set, AUTH runs after every (re)connect
+    [field, type_hint = `string?`]
+    property password : gmval { get; set; }
+
+    // Database index (SELECT) used after every (re)connect. Default 0. Ignored by pub/sub (channels are global)
+    [field, type_hint = `int32?`]
+    property db : gmval { get; set; }
+
+    // How long a connect may take, in milliseconds. Default 2000
+    [field, type_hint = `int32?`]
+    property connect_timeout_ms : gmval { get; set; }
+
+    // How long one command may wait for its reply, in milliseconds. Default 5000
+    [field, type_hint = `int32?`]
+    property command_timeout_ms : gmval { get; set; }
+
+    // Connection name shown by CLIENT LIST (CLIENT SETNAME). Default: none
+    [field, type_hint = `string?`]
+    property client_name : gmval { get; set; }
+}
+
+// ============================================================
+// Callback events
+// ============================================================
+
+// on_reply(reply) of redis_async_command
+[global]
+class `[[RedisReply]]` prototype Object
+{
+    // The id redis_async_command returned
+    [field] property request_id : real { get; set; }
+    [field] property client : real { get; set; }
+    // true: Redis replied (maybe with an error reply: it is in the payload, TLV type ERROR_).
+    // false: no reply (unknown client, connection error, timeout, async stopped); `error` says why
+    [field] property ok : bool { get; set; }
+    [field] property error : string { get; set; }
+    // The reply in TLV format (see below), `size` bytes: copy it with redis_payload_read(reply.payload, buffer, offset)
+    // in the callback. 0 when ok is false
+    [field] property payload : int32 { get; set; }
+    [field] property size : int32 { get; set; }
+}
+
+// on_message(message) of redis_pubsub_start_ex
+[global]
+class `[[RedisMessage]]` prototype Object
+{
+    // The channel it was published to
+    [field] property channel : string { get; set; }
+    // The pattern that matched (PSUBSCRIBE), "" for a channel subscription
+    [field] property pattern : string { get; set; }
+    // The message, when it holds no 0 byte ("" otherwise: read it from payload)
+    [field] property text : string { get; set; }
+    // Messages with a 0 byte (binary): handle for redis_payload_read, 0 for text messages
+    [field] property payload : int32 { get; set; }
+    // Size in bytes
+    [field] property size : int32 { get; set; }
+}
+
+// on_status(status) of redis_pubsub_start_ex: the subscriber connection went up or down
+[global]
+class `[[RedisPubSubStatus]]` prototype Object
+{
+    [field] property connected : bool { get; set; }
+    // Why it dropped ("" when connected)
+    [field] property error : string { get; set; }
+}
+
+// ============================================================
+// Extension
+// ============================================================
+
+// "GMRedis <extension version> (hiredis <version>)"
+[global, bind = typed_gml]
+function redis_version() : string;
+
+// Stops the async worker and the pub/sub thread, closes every client and drops unread payloads (no more callbacks are
+// called). Called by itself at game end
+[global, finish_fn, bind = typed_gml]
+function redis_shutdown() : unit;
+
+// Copies a payload (RedisReply.payload / RedisMessage.payload) into a buffer at offset and frees it. Returns the bytes
+// copied; -1 if the handle is unknown (already read, freed or older than 60 s); below -1 if it does not fit in the
+// buffer: -(result) is at least the bytes needed (the payload is kept: resize and read again)
+[global, bind = typed_gml]
+function redis_payload_read(payload: int32, [type_hint=buffer] dest: gmval, offset: int32) : int32;
+
+// Frees a payload without reading it. False if the handle is unknown
+[global, bind = typed_gml]
+function redis_payload_free(payload: int32) : bool;
+
+// ============================================================
+// Client lifecycle
+// ============================================================
+
+// Connects (2 s timeout). Returns a client id, or 0 on failure (the reason: redis_connect_last_error())
+[global, bind = typed_gml, type_hint=uint64]
+function redis_connect(host: string, port: uint32) : gmval;
+
+// Connects with options (password / ACL user, database, timeouts, name). AUTH, SELECT and CLIENT SETNAME run on
+// every reconnect too. Returns a client id, or 0 on failure (the reason: redis_connect_last_error())
+[global, bind = typed_gml, type_hint=uint64]
+function redis_connect_ex(host: string, port: uint32, [type_hint = `RedisOptions?`] options: gmval) : gmval;
+
+// Why the last redis_connect / redis_connect_ex returned 0 ("" after a success)
+[global, bind = typed_gml]
+function redis_connect_last_error() : string;
+
+// Closes the client (after the async command it may be running). False if the id is unknown
+[global, bind = typed_gml]
+function redis_disconnect([type_hint=uint64] client: gmval) : bool;
+
+// False after a command found the connection broken, until a later command reconnects it
+[global, bind = typed_gml]
+function redis_is_connected([type_hint=uint64] client: gmval) : bool;
+
+// The client's last connection / I/O error ("" while healthy, "Invalid client" for an unknown id)
+[global, bind = typed_gml]
+function redis_last_error([type_hint=uint64] client: gmval) : string;
+
+// Per-command timeout in milliseconds (default 5000). False for an unknown client or 0
+[global, bind = typed_gml]
+function redis_set_timeout_ms([type_hint=uint64] client: gmval, timeout_ms: uint32) : bool;
+
+
+// ============================================================
+// Reply packing (TLV) 1:1 with redisReply trees
+//
+// Encoding (little-endian):
+//   NIL:        [u8 type]
+//   INT64:      [u8 type][i64]
+//   DOUBLE:     [u8 type][f64]        (RESP3)
+//   BOOL:       [u8 type][u8 0/1]     (RESP3)
+//   STRING:     [u8 type][u32 len][bytes...]
+//   STATUS:     [u8 type][u32 len][bytes...]
+//   ERROR:      [u8 type][u32 len][bytes...]
+//   ARRAY:      [u8 type][u32 count][TLV... repeated]
+//
+// Notes:
+// - Binary-safe bulk strings are TLV_STRING.
+// - RESP3 maps/sets are encoded as TLV_ARRAY (maps as k,v,k,v...).
+// ============================================================
+
+[global, bind = typed_gml]
+enum Redis_TLVType
+{
+    NIL     = 0,
+    INT64   = 1,
+    DOUBLE  = 2,
+    STRING  = 3,
+    ARRAY   = 4,
+    ERROR_   = 5,
+    STATUS  = 6,
+    BOOL    = 7
+}
+
+
+// ============================================================
+// Sync command execution (ARGV binary-safe)
+//
+// argvPack format (little-endian):
+//   repeat argc times:
+//     [u32 argLen][argBytes...]
+//
+// Return:
+//   >0  bytes written to outBuff (TLV reply)
+//    0  no reply (argc or outCap is 0)
+//   -1  failed: unknown client, bad argvPack, or connection error (redis_last_error)
+//  <-1  -(required_bytes) if outCap is too small (the reply is lost; redis_cmd_pack_len_last() has its size)
+// ============================================================
+
+[global, bind = typed_gml]
+function redis_cmd_argv_pack(
+    [type_hint=uint64] client: gmval,
+    [type_hint=buffer] argvPack: gmval,
+    argc: uint32,
+    [type_hint=buffer] outBuff: gmval,
+    outCap: real
+) : int32;
+
+[global, bind = typed_gml]
+function redis_cmd_pack_len_last() : uint32;
+
+
+// ============================================================
+// Async commands
+//
+// redis_async_command queues a command (ARGV binary-safe, see argvPack above) for the worker thread, which starts by
+// itself. Commands run one at a time in the order they were queued. on_reply(RedisReply) is called exactly once per
+// queued command, on a later frame.
+// ============================================================
+
+// Returns the request id (> 0), or 0 if it was refused (client 0, argc 0, bad argvPack): then on_reply is never called
+[global, bind = typed_gml, type_hint=uint64]
+function redis_async_command(
+    [type_hint=uint64] client: gmval,
+    [type_hint=buffer] argvPack: gmval,
+    argc: uint32,
+    on_reply: func
+) : gmval;
+
+// Stops the worker. Commands still queued complete with ok false, error "async stopped". The next command starts it
+// again
+[global, bind = typed_gml]
+function redis_async_stop() : bool;
+
+[global, bind = typed_gml]
+function redis_async_is_running() : bool;
+
+// ------------------------------------------------------------
+// Older API, kept for GameNetworkingSockets games: replies are taken with redis_async_poll.
+//
+// redis_async_start(func_callback_done, func_callback_error) starts the worker (false if it is running). The callbacks
+// are only signals: done(request_id) when a reply arrived, error(client_id) when a request failed; the record waits
+// until redis_async_poll takes it.
+// redis_async_cmd_argv queues a request; request_id: any number > 0 you choose.
+// redis_async_poll pops ONE completed record into a buffer (little-endian):
+//   [u64 request_id][u64 client_id][u8 ok: 1=reply TLV, 0=error string][u32 payload_len][payload bytes...]
+// Returns its size, 0 when the queue is empty, or -(required_bytes) when outCap is too small (the record stays).
+// ------------------------------------------------------------
+
+[global, bind = typed_gml]
+function redis_async_start(
+    func_callback_done: func,
+    func_callback_error: func
+) : bool;
+
+// Completed records waiting for redis_async_poll
+[global, bind = typed_gml]
+function redis_async_pending() : int32;
+
+[global, bind = typed_gml]
+function redis_async_cmd_argv(
+    [type_hint=uint64] client: gmval,
+    [type_hint=uint64] request_id: gmval,
+    [type_hint=buffer] argvPack: gmval,
+    argc: uint32
+) : bool;
+
+[global, bind = typed_gml]
+function redis_async_poll(
+    [type_hint=buffer] outBuff: gmval,
+    outCap: real
+) : int32;
+
+[global, bind = typed_gml, type_hint=uint64]
+function redis_async_poll_request_id_last() : gmval;
+
+[global, bind = typed_gml, type_hint=uint64]
+function redis_async_poll_client_id_last() : gmval;
+
+[global, bind = typed_gml]
+function redis_async_poll_payload_len_last() : uint32;
+
+
+
+// ============================================================
+// PubSub
+//
+// One subscriber connection on its own thread. Subscribe / unsubscribe calls are queued and sent at once; while
+// disconnected they are remembered and sent after the reconnect. Messages published while disconnected are lost
+// (Redis Pub/Sub keeps no history).
+// ============================================================
+
+// Connects (synchronously: false if Redis is unreachable, see redis_pubsub_last_error) and starts the thread.
+// on_message(RedisMessage) for every message; on_status(RedisPubSubStatus) once connected, and whenever the connection
+// drops or comes back. options: a password / ACL user and timeouts (db and client_name are ignored), or undefined
+[global, bind = typed_gml]
+function redis_pubsub_start_ex(host: string, port: uint32, [type_hint = `RedisOptions?`] options: gmval, on_message: func, on_status: func) : bool;
+
+[global, bind = typed_gml]
+function redis_pubsub_stop() : bool;
+
+[global, bind = typed_gml]
+function redis_pubsub_is_running() : bool;
+
+// True while the subscriber connection is up (false while it reconnects)
+[global, bind = typed_gml]
+function redis_pubsub_is_connected() : bool;
+
+[global, bind = typed_gml]
+function redis_pubsub_last_error() : string;
+
+[global, bind = typed_gml]
+function redis_pubsub_subscribe(channel: string) : bool;
+
+[global, bind = typed_gml]
+function redis_pubsub_unsubscribe(channel: string) : bool;
+
+// Pattern subscription (PSUBSCRIBE): * ? [abc] glob patterns, e.g. "room:*"
+[global, bind = typed_gml]
+function redis_pubsub_psubscribe(pattern: string) : bool;
+
+[global, bind = typed_gml]
+function redis_pubsub_punsubscribe(pattern: string) : bool;
+
+// ------------------------------------------------------------
+// Older API, kept for GameNetworkingSockets games: redis_pubsub_start (no callbacks) keeps messages until
+// redis_pubsub_poll takes them.
+// Message format written by poll (little-endian):
+//   [u32 channel_len][channel bytes][u32 payload_len][payload bytes]
+// (for a pattern subscription, channel is the channel the message was published to)
+// Returns its size, 0 when the queue is empty, or -(required_bytes) when outCap is too small (the message stays).
+// ------------------------------------------------------------
+
+[global, bind = typed_gml]
+function redis_pubsub_start(host: string, port: uint32) : bool;
+
+// Messages waiting for redis_pubsub_poll
+[global, bind = typed_gml]
+function redis_pubsub_pending() : int32;
+
+[global, bind = typed_gml]
+function redis_pubsub_poll(
+    [type_hint=buffer] outBuff: gmval,
+    outCap: real
+) : int32;
+
+[global, bind = typed_gml]
+function redis_pubsub_poll_channel_len_last() : uint32;
+
+[global, bind = typed_gml]
+function redis_pubsub_poll_payload_len_last() : uint32;
