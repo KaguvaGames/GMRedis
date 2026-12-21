@@ -272,6 +272,11 @@ hiredis is compiled from `third_party/vendor/hiredis`; set `EXT_TP_HIREDIS_ROOT`
 and Android it is a static library linked into the extension. On iOS its sources go straight into the extension's
 static library, so the xcframework is self-contained.
 
+## Support
+
+GMRedis is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
+
 ## Licenses
 
 - hiredis: BSD-3-Clause, © Salvatore Sanfilippo, Pieter Noordhuis and contributors. See
