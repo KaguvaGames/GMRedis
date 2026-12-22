@@ -13,6 +13,7 @@ if (autotest_index < 0)
     {
         rd_check("server reachable", false, server_error);
         rd_log($"done pass={global.rd_pass} fail={global.rd_fail}");
+        global.rd_autotest = false;
         game_end();
         exit;
     }
@@ -35,5 +36,6 @@ if (autotest_index < array_length(autotest_rooms))
 else
 {
     rd_log($"done pass={global.rd_pass} fail={global.rd_fail}");
+    global.rd_autotest = false;   // iOS ignores game_end: the app stays open, so stop here
     game_end();
 }

@@ -27,14 +27,14 @@ keep working.
 |---|---|---|
 | Windows x64 | `GMRedis.dll` | Built (VS 2022) and **autotested: 193/193 checks pass** (runtime 2024.14.4.268), against a Redis 8.12 server on another LAN machine |
 | macOS (arm64 + x86_64) | `libGMRedis.dylib` | Built and **autotested: 193/193 checks pass** against a local Redis 8.12 server with a password (150/150 and 152/152 without a password before the phone page was added) |
-| iOS (device arm64, simulator arm64/x86_64) | `iOSSourceFromMac/GMRedis.zip` (xcframework) | Built; the static library has hiredis inside. Not run yet: the phone self-test's in-app server may raise iOS's Local Network question, which waits for the user's OK |
+| iOS (device arm64, simulator arm64/x86_64) | `iOSSourceFromMac/GMRedis.zip` (xcframework) | Built; the static library has hiredis inside. **Phone self-test 43/43 on a real iPhone 13** (2026-12-22) |
 | Android (arm64-v8a, armeabi-v7a, x86_64) | `AndroidSource/libs/<ABI>/libGMRedis.so` | Built with NDK r27 (16 KB pages, API 21+); `INTERNET` permission added. **Phone self-test 43/43 on a real Pixel 9** (arm64) and 43/43 on an Android 15 emulator (arm64) |
 | Linux x64 | `libGMRedis.so` | Built on Ubuntu 22.04 (needs glibc 2.34 or newer: Ubuntu 22.04+) and **autotested: 150/150 checks pass** on Ubuntu 24.04, against a local Redis server with a password (2026-12-11); phone self-test page 43/43 (2026-12-22) |
 | HTML5 / consoles | — | Not supported: browsers can't open TCP sockets. Every call returns `undefined` |
 
 ### Never tried
 
-- **Any iPhone or iPad**, real or simulator.
+- **The iOS simulator and iPads** (only a real iPhone 13 ran).
 - **A real Redis server from a phone**: the phone runs used the in-app fake server on 127.0.0.1. AUTH, ACL users, TLS
   and `CLIENT KILL` were checked only on desktops.
 - **`redis_command` (the waiting kind) on a phone**: it blocks the game's thread, so the in-app server can't answer it.
