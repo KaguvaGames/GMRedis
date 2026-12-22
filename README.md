@@ -23,14 +23,24 @@ keep working.
 
 ## Platforms
 
-| Platform | Binary | Status (2026-12-09) |
+| Platform | Binary | Status (2026-12-22) |
 |---|---|---|
-| Windows x64 | `GMRedis.dll` | Built (VS 2022) and **autotested: 150/150 checks pass** (runtime 2024.14.4.268), against a Redis 8.12 server on another LAN machine |
-| macOS (arm64 + x86_64) | `libGMRedis.dylib` | Built and **autotested: 150/150 checks pass** against a local Redis 8.12 server with a password, and 152/152 against one without (that run adds the GNS poll API's pub/sub checks) |
-| iOS (device arm64, simulator arm64/x86_64) | `iOSSourceFromMac/GMRedis.zip` (xcframework) | Built; the static library has hiredis inside. Not run on a device |
-| Android (arm64-v8a, armeabi-v7a, x86_64) | `AndroidSource/libs/<ABI>/libGMRedis.so` | Built with NDK r27 (16 KB pages, API 21+); `INTERNET` permission added. Not run on a device |
-| Linux x64 | `libGMRedis.so` | Built on Ubuntu 22.04 (needs glibc 2.34 or newer: Ubuntu 22.04+) and **autotested: 150/150 checks pass** on Ubuntu 24.04, against a local Redis server with a password (2026-12-11) |
+| Windows x64 | `GMRedis.dll` | Built (VS 2022) and **autotested: 193/193 checks pass** (runtime 2024.14.4.268), against a Redis 8.12 server on another LAN machine |
+| macOS (arm64 + x86_64) | `libGMRedis.dylib` | Built and **autotested: 193/193 checks pass** against a local Redis 8.12 server with a password (150/150 and 152/152 without a password before the phone page was added) |
+| iOS (device arm64, simulator arm64/x86_64) | `iOSSourceFromMac/GMRedis.zip` (xcframework) | Built; the static library has hiredis inside. Not run yet: the phone self-test's in-app server may raise iOS's Local Network question, which waits for the user's OK |
+| Android (arm64-v8a, armeabi-v7a, x86_64) | `AndroidSource/libs/<ABI>/libGMRedis.so` | Built with NDK r27 (16 KB pages, API 21+); `INTERNET` permission added. **Phone self-test 43/43 on a real Pixel 9** (arm64) and 43/43 on an Android 15 emulator (arm64) |
+| Linux x64 | `libGMRedis.so` | Built on Ubuntu 22.04 (needs glibc 2.34 or newer: Ubuntu 22.04+) and **autotested: 150/150 checks pass** on Ubuntu 24.04, against a local Redis server with a password (2026-12-11); phone self-test page 43/43 (2026-12-22) |
 | HTML5 / consoles | — | Not supported: browsers can't open TCP sockets. Every call returns `undefined` |
+
+### Never tried
+
+- **Any iPhone or iPad**, real or simulator.
+- **A real Redis server from a phone**: the phone runs used the in-app fake server on 127.0.0.1. AUTH, ACL users, TLS
+  and `CLIENT KILL` were checked only on desktops.
+- **`redis_command` (the waiting kind) on a phone**: it blocks the game's thread, so the in-app server can't answer it.
+  It shares its code with the async commands, which passed.
+- **Mobile data, Wi-Fi changes and the app going to the background** while connected.
+- **Android armeabi-v7a and x86_64** (only arm64 ran), and Linux on arm64.
 
 ## Repository layout
 
@@ -210,13 +220,16 @@ Fixed from the GNS version:
 
 ## The demo and the autotest
 
-Open `source/Redis_gml/Redis.yyp` and run it. The menu has five pages:
+Open `source/Redis_gml/Redis.yyp` and run it. The menu has six pages:
 
 - Connect & auth
 - Commands
 - Pub/Sub
 - Async callbacks
 - Errors & reconnects
+- Phone self-test: needs no server. A small fake Redis server written in GML listens on 127.0.0.1 and answers async
+  commands (replies of every type, a binary reply, 100 KB, 50 in order, a timeout, a closed connection) and pub/sub
+  (channel, pattern and binary messages, a drop and resubscribe), plus the GNS poll functions.
 
 Each page has a button per scenario, plus **Run all**. Its checks are logged on screen.
 
@@ -236,6 +249,10 @@ With `GMREDIS_AUTOTEST=1`, the demo plays every page's scenario, saves `redis_au
 - **macOS**: `bash tools/mac/rd_test_mac.sh [host] [port] [password]` builds with Igor and runs the YoYo Runner
   through `open --env ...`. Pass `""` as the password for a server without one: only then does the demo check the
   GNS `redis_pubsub_start` + `redis_pubsub_poll` path (that function has no AUTH).
+- **Phones**: build with the **Autotest** configuration. That build opens straight into the phone self-test (the
+  `GMREDIS_PHONE_TEST` macro) and logs `[Redis demo] done pass=N fail=M`. On Android:
+  `powershell -ExecutionPolicy Bypass -File tools/android/build_apk.ps1 -Config Autotest` builds a debug-key APK
+  (app id `com.kaguva.gmredis`) from a copy of the project; read the result with `adb logcat -s yoyo`.
 - **Linux**: compile the demo for Linux, then start it in a desktop session with the `GMREDIS_*` variables set. The log
   is in `~/.config/Redis/`. GameMaker's Linux runner needs libssl and libcrypto 1.0.0, which current Ubuntu versions no
   longer include.

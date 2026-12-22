@@ -13,7 +13,12 @@
     }
   ],
   "configs": {
-    "children": [],
+    "children": [
+      {
+        "children": [],
+        "name": "Autotest"
+      }
+    ],
     "name": "Default"
   },
   "defaultScriptType": 0,
@@ -156,6 +161,12 @@
     },
     {
       "id": {
+        "name": "obj_rd_demo_phone",
+        "path": "objects/obj_rd_demo_phone/obj_rd_demo_phone.yy"
+      }
+    },
+    {
+      "id": {
         "name": "obj_rd_demo_errors",
         "path": "objects/obj_rd_demo_errors/obj_rd_demo_errors.yy"
       }
@@ -188,6 +199,12 @@
       "id": {
         "name": "rm_rd_async",
         "path": "rooms/rm_rd_async/rm_rd_async.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "rm_rd_phone",
+        "path": "rooms/rm_rd_phone/rm_rd_phone.yy"
       }
     },
     {
@@ -235,7 +252,8 @@
         "name": "rm_rd_errors",
         "path": "rooms/rm_rd_errors/rm_rd_errors.yy"
       }
-    }
+    },
+    {"roomId": {"name": "rm_rd_phone", "path": "rooms/rm_rd_phone/rm_rd_phone.yy"}}
   ],
   "templateType": "game",
   "TextureGroups": [

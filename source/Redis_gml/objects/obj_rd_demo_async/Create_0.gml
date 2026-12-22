@@ -41,16 +41,16 @@ wait_batch = function(_f)
 {
     if (array_length(results) < sent && _f < 3000) return false;
     var _ms = (get_timer() - t0) / 1000;
-    var _ok = true, _order = true, _ids = {};
+    var _ok = true, _order = true, _ids = {}, _why = "";
     for (var _i = 0; _i < array_length(results); _i++)
     {
         var _r = results[_i];
-        if (!_r.ok) _ok = false;
+        if (!_r.ok && _ok) { _ok = false; _why = $"request {_i + 1}: {_r.err}"; }
         if (_r.value != _i + 1) _order = false;
         _ids[$ string(_r.request_id)] = true;
     }
     rd_check($"{batch} callbacks, one each", array_length(results) == batch && variable_struct_names_count(_ids) == batch, string(array_length(results)));
-    rd_check("all ok", _ok);
+    rd_check("all ok", _ok, _why);
     rd_check("in order (values 1..200)", _order);
     rd_check("callback replies never wait for redis_async_poll", redis_async_pending() == 0, string(redis_async_pending()));
     rd_log($"{batch} requests in {round(_ms)} ms, {_f} frames");

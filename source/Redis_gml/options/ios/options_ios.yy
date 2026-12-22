@@ -14,7 +14,7 @@
   },
   "name":"iOS",
   "option_ios_build_number":0,
-  "option_ios_bundle_name":"com.kaguva.redisdemo",
+  "option_ios_bundle_name":"com.kaguva.gmredis",
   "option_ios_defer_home_indicator":false,
   "option_ios_devices":2,
   "option_ios_display_name":"Redis",

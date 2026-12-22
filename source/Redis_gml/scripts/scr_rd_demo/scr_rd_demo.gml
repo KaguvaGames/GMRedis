@@ -1,3 +1,7 @@
+// Phone builds (the Autotest configuration) start the phone self-test by themselves
+#macro GMREDIS_PHONE_TEST false
+#macro Autotest:GMREDIS_PHONE_TEST true
+
 // Redis demo: settings, a small immediate-mode UI (Draw GUI only) and the step runner that the autotest uses.
 //
 // Server: GMREDIS_HOST / GMREDIS_PORT / GMREDIS_PASSWORD environment variables, else 127.0.0.1:6379 with no password.
