@@ -21,6 +21,19 @@ Binary data a callback can't carry (a command's reply, a message with a 0 byte) 
 copy with `redis_payload_read` in the callback. The poll functions of the GNS extension are kept only so GNS games
 keep working.
 
+## When to use it
+
+**A good choice for:**
+
+- Dedicated game servers written in GameMaker that share scores, sessions or messages through a Redis database.
+- Server tools: async commands keep the game loop running, and connections come back by themselves after a drop.
+
+**Better with something else:**
+
+- The game that players download: it would carry the database's password. Use your own server between them, or GMSupabase.
+- Scores or saves on one device: an ini file or GMSQLite needs no server.
+- Web games, and links over the open internet: it doesn't run in browsers and its connection isn't encrypted.
+
 ## Platforms
 
 | Platform | Binary | Status (2026-12-22) |
@@ -35,8 +48,9 @@ keep working.
 ### Never tried
 
 - **The iOS simulator and iPads** (only a real iPhone 13 ran).
-- **A real Redis server from a phone**: the phone runs used the in-app fake server on 127.0.0.1. AUTH, ACL users, TLS
+- **A real Redis server from a phone**: the phone runs used the in-app fake server on 127.0.0.1. AUTH, ACL users
   and `CLIENT KILL` were checked only on desktops.
+- **Encrypted connections (TLS)** aren't supported: use it on a private network, never across the open internet.
 - **`redis_command` (the waiting kind) on a phone**: it blocks the game's thread, so the in-app server can't answer it.
   It shares its code with the async commands, which passed.
 - **Mobile data, Wi-Fi changes and the app going to the background** while connected.
