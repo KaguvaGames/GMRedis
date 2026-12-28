@@ -83,7 +83,7 @@ act_big_binary = function()
 
 act_compat = function()
 {
-    // The GameNetworkingSockets helpers: redis_call(client, buffer, argv) -> { ok, reply: { t, v } }
+    // The helper redis_call(client, buffer, argv) -> { ok, reply: { t, v } }
     var _buf = buffer_create(4096, buffer_fixed, 1);
     var _r = redis_call(client, _buf, ["PING"]);
     rd_check("redis_call PING -> STATUS PONG", _r.ok && _r.reply.t == Redis_TLVType.STATUS && _r.reply.v == "PONG", json_stringify(_r));
@@ -125,7 +125,7 @@ buttons = [
     ["Hashes & lists",         act_hash_list],
     ["Nil, MGET, TTL",         act_nil_ttl],
     ["200 KB & binary",        act_big_binary],
-    ["redis_call (GNS)",       act_compat],
+    ["redis_call",       act_compat],
     ["RESP3",                  act_resp3],
     ["Delete the demo keys",   act_cleanup],
 ];

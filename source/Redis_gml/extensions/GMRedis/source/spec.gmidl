@@ -13,7 +13,7 @@ module GMRedis;
 // can't carry (a reply, a message with a 0 byte) waits under a payload handle: copy it with redis_payload_read in the
 // callback (unread payloads are dropped after 60 seconds).
 //
-// Kept for GameNetworkingSockets games (older API): redis_async_start / redis_async_cmd_argv / redis_async_poll and
+// The polling API: redis_async_start / redis_async_cmd_argv / redis_async_poll and
 // redis_pubsub_start / redis_pubsub_poll. New code should use the callbacks.
 //
 // Clients are integers > 0 returned by redis_connect / redis_connect_ex (0 = failed). A client reconnects by itself
@@ -245,7 +245,7 @@ function redis_async_stop() : bool;
 function redis_async_is_running() : bool;
 
 // ------------------------------------------------------------
-// Older API, kept for GameNetworkingSockets games: replies are taken with redis_async_poll.
+// Polling API: replies are taken with redis_async_poll.
 //
 // redis_async_start(func_callback_done, func_callback_error) starts the worker (false if it is running). The callbacks
 // are only signals: done(request_id) when a reply arrived, error(client_id) when a request failed; the record waits
@@ -332,7 +332,7 @@ function redis_pubsub_psubscribe(pattern: string) : bool;
 function redis_pubsub_punsubscribe(pattern: string) : bool;
 
 // ------------------------------------------------------------
-// Older API, kept for GameNetworkingSockets games: redis_pubsub_start (no callbacks) keeps messages until
+// Polling API: redis_pubsub_start (no callbacks) keeps messages until
 // redis_pubsub_poll takes them.
 // Message format written by poll (little-endian):
 //   [u32 channel_len][channel bytes][u32 payload_len][payload bytes]

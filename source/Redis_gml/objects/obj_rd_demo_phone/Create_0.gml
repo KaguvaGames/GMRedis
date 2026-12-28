@@ -15,7 +15,7 @@ raw = undefined;
 statuses = [];
 msgs = [];
 t0 = 0;
-gns_signals = 0;
+poll_signals = 0;
 
 // ---- the fake server ------------------------------------------------------------------------------------------------
 bytes_to_string = function(_arr, _start, _len)
@@ -288,20 +288,20 @@ wait_again = function(_f)
     return true;
 };
 
-// The poll API GameNetworkingSockets games use
-act_gns = function()
+// The polling API
+act_poll_api = function()
 {
     redis_async_stop();
-    gns_signals = 0;
-    rd_check("redis_async_start (GNS API)", redis_async_start(function(_r) { gns_signals++; }, function(_c) { gns_signals++; }));
+    poll_signals = 0;
+    rd_check("redis_async_start (polling API)", redis_async_start(function(_r) { poll_signals++; }, function(_c) { poll_signals++; }));
     var _argv = redis_pack_argv(["PING"]);
     rd_check("redis_async_cmd_argv", redis_async_cmd_argv(client, 77, _argv, 1));
     buffer_delete(_argv);
-    rd_check("redis_pubsub_start (GNS API)", redis_pubsub_start("127.0.0.1", port), redis_pubsub_last_error());
-    redis_pubsub_subscribe("gmext:gns");
+    rd_check("redis_pubsub_start (polling API)", redis_pubsub_start("127.0.0.1", port), redis_pubsub_last_error());
+    redis_pubsub_subscribe("gmext:poll");
 };
 
-wait_gns = function(_f)
+wait_poll_api = function(_f)
 {
     if ((redis_async_pending() < 1 || (counts[$ "SUBSCRIBE"] ?? 0) < 3) && _f < 600) return false;
     var _buf = buffer_create(256, buffer_fixed, 1);
@@ -311,11 +311,11 @@ wait_gns = function(_f)
     var _tlv = redis_tlv_decode(_buf);
     rd_check("redis_async_poll: request 77, PONG", _n > 0 && _rid == 77 && _ok == 1 && _tlv.v == "PONG", $"{_n} {_rid} {_tlv.v}");
     buffer_delete(_buf);
-    publish("gmext:gns", "polled");
+    publish("gmext:poll", "polled");
     return true;
 };
 
-wait_gns_msg = function(_f)
+wait_poll_api_msg = function(_f)
 {
     if (redis_pubsub_pending() < 1 && _f < 600) return false;
     var _buf = buffer_create(64, buffer_fixed, 1);
@@ -323,8 +323,8 @@ wait_gns_msg = function(_f)
     buffer_seek(_buf, buffer_seek_start, 0);
     var _ch = buffer_read_text(_buf, buffer_read(_buf, buffer_u32));
     var _pl = buffer_read_text(_buf, buffer_read(_buf, buffer_u32));
-    rd_check("redis_pubsub_poll: the message", _n > 0 && _ch == "gmext:gns" && _pl == "polled", $"{_n} {_ch} {_pl}");
-    rd_check("the done signal arrived", gns_signals >= 1, string(gns_signals));
+    rd_check("redis_pubsub_poll: the message", _n > 0 && _ch == "gmext:poll" && _pl == "polled", $"{_n} {_ch} {_pl}");
+    rd_check("the done signal arrived", poll_signals >= 1, string(poll_signals));
     redis_pubsub_stop();
     redis_async_stop();
     rd_check("redis_disconnect", redis_disconnect(client) && !redis_disconnect(client));
@@ -332,6 +332,6 @@ wait_gns_msg = function(_f)
     return true;
 };
 
-steps = new RdSteps(id, [act_start, act_async, wait_async, act_timeout, wait_timeout, wait_close, act_pubsub, wait_subscribed, wait_messages, wait_resubscribed, wait_again, act_gns, wait_gns, wait_gns_msg]);
+steps = new RdSteps(id, [act_start, act_async, wait_async, act_timeout, wait_timeout, wait_close, act_pubsub, wait_subscribed, wait_messages, wait_resubscribed, wait_again, act_poll_api, wait_poll_api, wait_poll_api_msg]);
 buttons = [["Run all", function() { steps.start(); }]];
 if (global.rd_autotest) steps.start();

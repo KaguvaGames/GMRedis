@@ -140,12 +140,12 @@ wait_payload = function(_f)
     return true;
 };
 
-// The older API of GameNetworkingSockets games: start + cmd_argv + poll
-act_gns = function()
+// The polling API: start + cmd_argv + poll
+act_poll_api = function()
 {
     redis_async_stop();
-    gns_signals = 0;
-    rd_check("redis_async_start (GNS API)", redis_async_start(function(_rid) { gns_signals++; }, function(_cid) { gns_signals++; }));
+    poll_signals = 0;
+    rd_check("redis_async_start (polling API)", redis_async_start(function(_rid) { poll_signals++; }, function(_cid) { poll_signals++; }));
     rd_check("a second start is refused (callbacks kept)", !redis_async_start(function() {}, function() {}));
     var _argv = redis_pack_argv(["PING"]);
     rd_check("redis_async_cmd_argv refuses request id 0", !redis_async_cmd_argv(client, 0, _argv, 1));
@@ -153,16 +153,16 @@ act_gns = function()
     buffer_delete(_argv);
 };
 
-wait_gns = function(_f)
+wait_poll_api = function(_f)
 {
-    if ((redis_async_pending() < 1 || gns_signals < 1) && _f < 1800) return false;
+    if ((redis_async_pending() < 1 || poll_signals < 1) && _f < 1800) return false;
     var _buf = buffer_create(256, buffer_fixed, 1);
     var _n = redis_async_poll(_buf, 256);
     buffer_seek(_buf, buffer_seek_start, 0);
     var _rid = redis_read_u64(_buf), _cid = redis_read_u64(_buf), _ok = buffer_read(_buf, buffer_u8), _len = buffer_read(_buf, buffer_u32);
     var _tlv = redis_tlv_decode(_buf);
     rd_check("poll: request 77, ok, PONG", _n > 0 && _rid == 77 && _cid == client && _ok == 1 && _tlv.v == "PONG", $"{_n} {_rid} {_ok} {_tlv.v}");
-    rd_check("the done signal arrived", gns_signals == 1, string(gns_signals));
+    rd_check("the done signal arrived", poll_signals == 1, string(poll_signals));
     rd_check("queue empty", redis_async_poll(_buf, 256) == 0 && redis_async_pending() == 0);
     buffer_delete(_buf);
     redis_async_stop();
@@ -171,14 +171,14 @@ wait_gns = function(_f)
 
 raw = undefined;
 raw_id = 0;
-gns_signals = 0;
-steps = new RdSteps(id, [act_begin, wait_begin, act_batch, wait_batch, act_errors, wait_errors, act_stop_with_queue, wait_stop, wait_restart, act_payload, wait_payload, act_gns, wait_gns]);
+poll_signals = 0;
+steps = new RdSteps(id, [act_begin, wait_begin, act_batch, wait_batch, act_errors, wait_errors, act_stop_with_queue, wait_stop, wait_restart, act_payload, wait_payload, act_poll_api, wait_poll_api]);
 buttons = [
     ["Run all",                   function() { steps.start(); }],
     ["PING",                      act_begin],
     ["Send " + string(batch) + " INCR", act_batch],
     ["Error results",             act_errors],
     ["Stop with requests queued", act_stop_with_queue],
-    ["GNS API (poll)",            act_gns],
+    ["Polling API",            act_poll_api],
 ];
 if (global.rd_autotest) steps.start();

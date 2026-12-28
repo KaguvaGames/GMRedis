@@ -125,20 +125,20 @@ act_stop = function()
     rd_check("a deliberate stop sends no on_status", array_length(statuses) == 1, string(array_length(statuses)));
 };
 
-// The older API of GameNetworkingSockets games: redis_pubsub_start + redis_pubsub_poll (no AUTH: needs a server
+// The polling API: redis_pubsub_start + redis_pubsub_poll (no AUTH: needs a server
 // without a password)
-act_gns = function()
+act_poll_api = function()
 {
-    if (global.rd_password != "") { rd_log("GNS API (redis_pubsub_start, no AUTH): skipped, the server has a password"); return; }
-    rd_check("redis_pubsub_start (GNS API)", redis_pubsub_start(global.rd_host, global.rd_port), redis_pubsub_last_error());
-    redis_pubsub_subscribe("gmext:gns");
+    if (global.rd_password != "") { rd_log("polling API (redis_pubsub_start, no AUTH): skipped, the server has a password"); return; }
+    rd_check("redis_pubsub_start (polling API)", redis_pubsub_start(global.rd_host, global.rd_port), redis_pubsub_last_error());
+    redis_pubsub_subscribe("gmext:poll");
 };
 
-wait_gns = function(_f)
+wait_poll_api = function(_f)
 {
     if (global.rd_password != "") return true;
-    if (rd_numsub(pub, "gmext:gns") < 1 && _f < 1800) return false;
-    publish("gmext:gns", "polled");
+    if (rd_numsub(pub, "gmext:poll") < 1 && _f < 1800) return false;
+    publish("gmext:poll", "polled");
     var _t = get_timer();
     while (redis_pubsub_pending() < 1 && get_timer() - _t < 3000000) {}
     var _buf = buffer_create(64, buffer_fixed, 1);
@@ -146,14 +146,14 @@ wait_gns = function(_f)
     buffer_seek(_buf, buffer_seek_start, 0);
     var _ch = buffer_read_text(_buf, buffer_read(_buf, buffer_u32));
     var _pl = buffer_read_text(_buf, buffer_read(_buf, buffer_u32));
-    rd_check("redis_pubsub_poll: the message", _n > 0 && _ch == "gmext:gns" && _pl == "polled", $"{_n} {_ch} {_pl}");
-    rd_check("no callback mode: msgs untouched", is_undefined(find_msg("gmext:gns", "polled")));
+    rd_check("redis_pubsub_poll: the message", _n > 0 && _ch == "gmext:poll" && _pl == "polled", $"{_n} {_ch} {_pl}");
+    rd_check("no callback mode: msgs untouched", is_undefined(find_msg("gmext:poll", "polled")));
     buffer_delete(_buf);
     redis_pubsub_stop();
     return true;
 };
 
-steps = new RdSteps(id, [act_start, function(_f) { return rd_numsub(pub, "gmext:chat") >= 1 || _f > 1800; }, act_publish, wait_messages, act_unsubscribe, wait_unsubscribed, act_burst, wait_burst, act_stop, act_gns, wait_gns]);
+steps = new RdSteps(id, [act_start, function(_f) { return rd_numsub(pub, "gmext:chat") >= 1 || _f > 1800; }, act_publish, wait_messages, act_unsubscribe, wait_unsubscribed, act_burst, wait_burst, act_stop, act_poll_api, wait_poll_api]);
 buttons = [
     ["Run all",                 function() { steps.start(); }],
     ["Start + subscribe",       act_start],

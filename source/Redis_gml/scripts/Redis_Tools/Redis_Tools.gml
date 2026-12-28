@@ -1,9 +1,7 @@
 // GMRedis extension: GML helpers for the byte formats of the native API (see the extension's spec.gmidl).
 //
-// The first five functions keep the names and behaviour of the Redis_Tools script that GameNetworkingSockets games
-// already use (buffer_read_text, redis_pack_argv, redis_read_u64, redis_tlv_decode, redis_call): a game that has its
-// own copy keeps it and skips this script, or replaces its copy with this one.
-// The rest are new and simpler: redis_command (sync), redis_async_send (async, a callback per request with the decoded
+// The first five functions are the parts: buffer_read_text, redis_pack_argv, redis_read_u64, redis_tlv_decode, redis_call.
+// The rest are simpler to use: redis_command (sync), redis_async_send (async, a callback per request with the decoded
 // reply), redis_payload_buffer and redis_message_text (payloads of callback events).
 
 /// @func buffer_read_text(buf, len)

@@ -12,14 +12,10 @@ official C client, BSD-3-Clause, compiled in: nothing to install).
   reconnects and subscribes again on its own.
 - **Binary-safe** arguments and replies, plus RESP3 doubles, booleans and maps.
 
-It is the stand-alone, publishable version of the `Redis` extension in GameNetworkingSockets (UnifiedNet). Its
-functions are a superset of that extension's: GNS games can switch to it without changing code (see
-[Upgrading a GameNetworkingSockets game](#upgrading-a-gamenetworkingsockets-game)).
-
 Events reach GML only through extgen callbacks, which are queued and called on the game's thread on a later frame.
 Binary data a callback can't carry (a command's reply, a message with a 0 byte) waits under a payload handle that you
-copy with `redis_payload_read` in the callback. The poll functions of the GNS extension are kept only so GNS games
-keep working.
+copy with `redis_payload_read` in the callback. There are also poll functions for games that would rather
+ask every step; new code should use the callbacks.
 
 ## When to use it
 
@@ -177,13 +173,13 @@ The full API, with every byte format, is in [`spec.gmidl`](source/Redis_gml/exte
 | `redis_payload_read(payload, buffer, offset)` | bytes copied; -1 unknown handle; below -1: the buffer is too small (kept) |
 | `redis_payload_free(payload)` | frees a payload without reading it |
 | `redis_shutdown()` | stops everything; runs by itself at game end |
-| GNS API, kept for GameNetworkingSockets games: `redis_async_start(done_fn, error_fn)`, `redis_async_cmd_argv`, `redis_async_poll`, `redis_async_pending`, `redis_async_poll_*_last`, `redis_pubsub_start(host, port)`, `redis_pubsub_pending`, `redis_pubsub_poll`, `redis_pubsub_poll_*_last` | poll-based; new code should use the callbacks |
+| Polling API: `redis_async_start(done_fn, error_fn)`, `redis_async_cmd_argv`, `redis_async_poll`, `redis_async_pending`, `redis_async_poll_*_last`, `redis_pubsub_start(host, port)`, `redis_pubsub_pending`, `redis_pubsub_poll`, `redis_pubsub_poll_*_last` | poll-based; new code should use the callbacks |
 
 The helpers in `Redis_Tools` are:
 
 - High level: `redis_command`, `redis_async_send`, `redis_tlv_value`, `redis_payload_buffer` (a payload in a shared
   buffer), `redis_message_text` (a message's text, also for binary ones).
-- Kept from GNS: `redis_pack_argv`, `redis_tlv_decode`, `redis_call`, `redis_read_u64`, `buffer_read_text`.
+- For the polling API: `redis_pack_argv`, `redis_tlv_decode`, `redis_call`, `redis_read_u64`, `buffer_read_text`.
 
 Binary-safe arguments: pass `{ buffer: buf, size: bytes }` in place of a string.
 
@@ -198,40 +194,6 @@ Binary-safe arguments: pass `{ buffer: buf, size: bytes }` in place of a string.
 - On macOS, hiredis reports "nothing listening on that port" as `setsockopt(TCP_NODELAY): Invalid argument`.
 - Off-platform (HTML5), every call returns `undefined`.
 
-## Upgrading a GameNetworkingSockets game
-
-Every function of the GNS `Redis` extension keeps its name, arguments, return values and byte formats. The
-extension itself is now called `GMRedis` (every extension of this family has the GM prefix). To upgrade:
-
-1. Remove the game's `extensions/Redis` and `scripts/Redis_API`, and add `extensions/GMRedis` and
-   `scripts/GMRedis_API` (both define the same functions: keep only one). Copy the game's `ConfigValues` /
-   `copyToTargets` from the old `Redis.yy` into `GMRedis.yy`: GNS copies the extension only into `Server-*`
-   configurations.
-2. Keep the game's `Redis_Tools` and `Redis_GML_Wrapper`; this repo's `Redis_Tools` can replace that copy (its first
-   five functions are the same).
-3. Keep the game's `ExtensionCore`. GNS ships ExtensionCore 1.5.0, the same version as here; this repo's
-   `ExtensionCore_api` only adds two array-decoding fixes (string and bool arrays), which Redis doesn't use. Not yet
-   tried inside a GNS game: run a server build once after the upgrade.
-
-What's new for GNS games:
-
-- Callbacks instead of polling: `redis_async_command` (`redis_async_send` in GML) and `redis_pubsub_start_ex` with
-  `on_message` / `on_status`, plus `redis_payload_read` / `redis_payload_free`.
-- `redis_connect_ex` (passwords, db, timeouts), `redis_connect_last_error`.
-- Pattern subscriptions, `redis_pubsub_is_connected`, `redis_version`.
-- `redis_shutdown`, which runs at game end.
-- `redis_async_start` also accepts its callbacks when `redis_async_command` already started the worker.
-
-Fixed from the GNS version:
-
-- RESP3 maps were read past the end of their element array (crash or garbage).
-- `redis_async_start` replaced the callbacks of a running engine.
-- Requests still queued when async stopped were dropped silently. Each now completes with `"async stopped"`.
-- Buffer reads and writes now check the real buffer size.
-- `redis_last_error` is cleared after a successful command.
-- `buffer_read_text` decodes UTF-8 correctly.
-- `redis_tlv_decode` reads RESP3 doubles and negative integers.
-
 ## The demo and the autotest
 
 Open `source/Redis_gml/Redis.yyp` and run it. The menu has six pages:
@@ -243,7 +205,7 @@ Open `source/Redis_gml/Redis.yyp` and run it. The menu has six pages:
 - Errors & reconnects
 - Phone self-test: needs no server. A small fake Redis server written in GML listens on 127.0.0.1 and answers async
   commands (replies of every type, a binary reply, 100 KB, 50 in order, a timeout, a closed connection) and pub/sub
-  (channel, pattern and binary messages, a drop and resubscribe), plus the GNS poll functions.
+  (channel, pattern and binary messages, a drop and resubscribe), plus the poll functions.
 
 Each page has a button per scenario, plus **Run all**. Its checks are logged on screen.
 
@@ -262,7 +224,7 @@ With `GMREDIS_AUTOTEST=1`, the demo plays every page's scenario, saves `redis_au
   `C:\gmx\redis\server.txt` (`host;port;password`). `build_win.ps1` builds `GMRedis.dll`.
 - **macOS**: `bash tools/mac/rd_test_mac.sh [host] [port] [password]` builds with Igor and runs the YoYo Runner
   through `open --env ...`. Pass `""` as the password for a server without one: only then does the demo check the
-  GNS `redis_pubsub_start` + `redis_pubsub_poll` path (that function has no AUTH).
+  polling `redis_pubsub_start` + `redis_pubsub_poll` path (that function has no AUTH).
 - **Phones**: build with the **Autotest** configuration. That build opens straight into the phone self-test (the
   `GMREDIS_PHONE_TEST` macro) and logs `[Redis demo] done pass=N fail=M`. On Android:
   `powershell -ExecutionPolicy Bypass -File tools/android/build_apk.ps1 -Config Autotest` builds a debug-key APK

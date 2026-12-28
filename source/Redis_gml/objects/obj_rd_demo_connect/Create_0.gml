@@ -1,4 +1,4 @@
-/// Connect & auth: redis_connect + AUTH (the GameNetworkingSockets way), redis_connect_ex with RedisOptions
+/// Connect & auth: redis_connect + AUTH (one after the other), redis_connect_ex with RedisOptions
 /// (password, ACL user, database, client name), and logins that must fail.
 global.rd_page_log = [];
 clients = [];
