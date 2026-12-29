@@ -267,7 +267,7 @@ static library, so the xcframework is self-contained.
 
 ## Support
 
-GMRedis is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+GMRedis is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva
 on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
 
 ## Licenses
@@ -275,4 +275,4 @@ on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices
 - hiredis: BSD-3-Clause, © Salvatore Sanfilippo, Pieter Noordhuis and contributors. See
   `third_party/vendor/hiredis/COPYING`.
 - Redis is a trademark of Redis Ltd. This extension is not made or endorsed by Redis Ltd.
-- GMRedis: free to use, also in games you sell. Your game's credits must say "Uses GMRedis by Kaguva Games". See [LICENSE](LICENSE).
+- GMRedis: free to use, also in games you sell. Your game's credits must say "Uses GMRedis by Kaguva". See [LICENSE](LICENSE).
